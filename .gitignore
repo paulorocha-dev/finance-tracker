@@ -1,0 +1,27 @@
+# --- Python / Backend ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# --- Variáveis de ambiente (NUNCA commitar segredos) ---
+.env
+backend/.env
+
+# --- Node / Frontend ---
+node_modules/
+.next/
+out/
+frontend/.env.local
+
+# --- Editor / OS ---
+.vscode/
+.idea/
+.DS_Store
+
+# --- Docker ---
+*.log

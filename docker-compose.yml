@@ -1,0 +1,66 @@
+# Docker Compose orquestra múltiplos containers como um único sistema.
+# Com "docker compose up", subimos banco de dados + API + frontend juntos,
+# já conectados entre si na mesma rede virtual.
+
+services:
+  # --- Banco de dados PostgreSQL ---
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: finance_user
+      POSTGRES_PASSWORD: finance_pass
+      POSTGRES_DB: finance_db
+    ports:
+      - "5432:5432"
+    volumes:
+      # Volume nomeado: persiste os dados do banco mesmo se o container for
+      # destruído (senão, cada "docker compose down" apagaria tudo).
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # O compose só considera o banco "pronto" quando ele de fato aceita
+      # conexões. Isso evita que a API suba antes do banco estar disponível.
+      test: ["CMD-SHELL", "pg_isready -U finance_user -d finance_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # --- API FastAPI ---
+  api:
+    build: ./backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      # Note que o host do banco aqui é "db" — o nome do serviço acima,
+      # não "localhost". O Docker Compose cria um DNS interno entre os
+      # serviços da mesma rede.
+      DATABASE_URL: postgresql://finance_user:finance_pass@db:5432/finance_db
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      # Monta o código local dentro do container: qualquer alteração que
+      # você fizer no seu editor reflete imediatamente no container
+      # (combinado com o --reload do uvicorn).
+      - ./backend:/app
+
+  # --- Frontend Next.js ---
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+
+volumes:
+  postgres_data:
